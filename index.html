@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daybreak • Focus timer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#211d39;color:#fff6de;font:16px system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}
+body{min-height:100svh;display:flex;flex-direction:column;justify-content:space-between}
+header,footer{display:flex;align-items:center;justify-content:space-between;padding:clamp(18px,4vw,48px) 6vw}
+header{font-size:22px;font-weight:750;letter-spacing:-1px}header span{display:flex;align-items:center;gap:10px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+button{font:inherit;font-weight:600;color:inherit;border:0;border-radius:999px;padding:12px 20px;background:transparent;cursor:pointer;transition:background .2s,transform .2s}
+button:hover{transform:translateY(-2px);background:#ffffff25}button:focus-visible{outline:3px solid white;outline-offset:4px}
+#scene,.circle{background:#20193655;border:1px solid #ffffff55;display:flex;align-items:center;gap:9px;font-size:14px}
+main{align-self:center;text-align:center;margin:24px 0 9vh}
+nav{display:inline-flex;padding:5px;background:#221a3c99;border:1px solid #fff4;border-radius:44px;font-size:clamp(12px,3vw,15px)}
+nav button{padding:11px clamp(10px,3.6vw,22px)}
+[aria-pressed=true],#start{background:#fff3d9;color:#2d203e}
+#time{font:700 clamp(72px,23vw,192px)/1.18 'Helvetica Neue',Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.065em;padding-right:.065em;text-shadow:0 5px 0 #46254755,0 4px 36px #45244355;margin:14px 0 22px}
+.controls{display:flex;justify-content:center;gap:12px}
+#start{min-width:148px;font-size:19px;box-shadow:0 4px 0 #ad705c}
+.circle{padding:15px;background:#241936aa}
+footer{font:600 12px monospace;letter-spacing:1.4px;text-transform:uppercase;gap:16px}
+#status{font:600 16px system-ui;margin:0 auto 18px;background:#271c40cc;border-radius:24px;padding:9px 16px;width:fit-content}
+@media(max-width:480px){#scene{padding:10px 13px}footer{font-size:10px}header{font-size:19px}}
+</style>
+<canvas aria-hidden="true"></canvas>
+<header><span><svg viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M6 14a6 6 0 0 1 12 0M12 2v3M2 6l3 3M22 6l-3 3"/></svg>Daybreak</span>
+<button id="scene">Change sky</button></header>
+<main aria-label="Focus timer">
+<nav aria-label="Timer mode"><button aria-pressed="true">Focus</button><button aria-pressed="false">Short break</button><button aria-pressed="false">Long break</button></nav>
+<div id="time" role="timer">25:00</div>
+<div id="status" role="status" hidden></div>
+<div class="controls"><button id="start">Start</button><button class="circle" aria-label="Reset timer" title="Reset timer" id="reset"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></div>
+</main>
+<footer><span id="land">01 / Peach dusk</span><span id="count">0 sessions</span></footer>
+<script>
+const $=id=>document.getElementById(id), modes=[...document.querySelectorAll('nav button')];
+let mode=0,left=1500000,end=0,total=0;
+function show(){
+ let s=Math.ceil(left/1000);
+ $('time').textContent=[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
+ document.title=$('time').textContent+' · '+modes[mode].textContent+' | Daybreak';
+ $('start').textContent=end?'Pause':!left?'Restart':left<duration()?'Resume':'Start';
+}
+function duration(){return [25,5,15][mode]*60000}
+function reset(){end=0;left=duration();$('status').hidden=true;show()}
+function tick(){
+ if(!end)return;
+ left=Math.max(0,end-Date.now());
+ if(!left){
+ end=0;
+ if(!mode){total++;$('count').textContent=total+(total===1?' session':' sessions')}
+ $('status').textContent=mode?'Break over. Ready to focus?':'Session complete. Take a break!';
+ $('status').hidden=false;
+ }
+ show()
+}
+$('start').onclick=()=>{if(end){tick();end=0}else{if(!left)reset();end=Date.now()+left}show()};
+$('reset').onclick=reset;
+modes.forEach((b,i)=>b.onclick=()=>{if(i===mode)return;mode=i;modes.forEach(x=>x.setAttribute('aria-pressed',x===b));reset()});
+setInterval(tick,200);
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+let sky=0;
+function draw(){
+ const h=300,w=canvas.width=Math.ceil(h*innerWidth/innerHeight);canvas.height=h;
+ const [top,mid,base,sun,far,near,ink]=[
+ ['#302954','#a45482','#ffad77','#ffdf99','#a25068','#563456','#221e39'],
+ ['#122342','#365791','#ac93ce','#fff5cf','#655c96','#323865','#121c37'],
+ ['#144357','#387d89','#ffce93','#fff4bc','#578586','#24545e','#102d3a']][sky];
+ let seed=73;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+ function box(x,y,a,b,c){ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),Math.ceil(a),Math.ceil(b))}
+ const g=ctx.createLinearGradient(0,0,0,218);g.addColorStop(0,top);g.addColorStop(.54,mid);g.addColorStop(1,base);box(0,0,w,h,g);
+ for(let i=0;i<w*.32;i++){
+ let x=rand()*w,y=rand()*136;box(x,y,1,1,'#fff9');if(i%14===0){box(x-1,y,3,1,'#fff7');box(x,y-1,1,3,'#fff7')}}
+ const sx=.76*w;
+ for(let y=-26;y<=26;y++){let r=Math.sqrt(676-y*y);if(y<5||y%5)box(sx-r,177+y,2*r,1,sun)}
+ for(let i=0;i<w/8;i++)box(rand()*w,136+rand()*66,6+rand()*38,1+rand()*2,'#ffdcc52b');
+ box(0,215,w,85,mid);
+ for(let i=0;i<w*2;i++){let y=rand()*85;box(rand()*w,215+y,rand()*16+1,1,'#ffffff23');box(sx+(rand()-.5)*(20+y),215+y,rand()*10+1,1,sun+'82')}
+ function tree(x,y,t,c){box(x,y-t,1,t,c);for(let j=1;j<t*.87;j++){let r=Math.floor(j*.21*(.55+j%5/8));box(x-r,y-t+j,2*r+1,1,c)}}
+ for(let k=0;k<3;k++){
+ let n=0,c=[far,near,ink][k];
+ for(let x=0;x<w;x++){
+ n=n*.94+rand()*2-1;
+ let u=x/w,y=[211,227,277][k]-Math.pow(Math.abs(u-.55)*1.8,1.6)*[48,52,62][k]+Math.sin(u*18+k)*6+Math.sin(u*37)*3+n;
+ box(x,y,1,(k===2?301:216+k*14)-y,c);
+ if(k&&rand()<.32)tree(x,y+2,3+rand()*(k===1?8:22),c)
+ }}
+ for(let i=0;i<24;i++){let x=rand()**2*.19;tree((i%2?x:1-x)*w,265,48+rand()*75,ink)}
+}
+$('scene').onclick=()=>{sky=(sky+1)%3;$('land').textContent=['01 / Peach dusk','02 / Moonrise','03 / Alpine dawn'][sky];draw()};
+window.addEventListener('resize',draw);draw();
+</script>
+</html>
